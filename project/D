@@ -1,0 +1,541 @@
+# Smart Urban Traffic Management Platform
+
+Plateforme académique professionnelle de gestion intelligente du trafic urbain, basée sur une architecture microservices distribuée avec communication en temps réel.
+
+---
+
+## 📋 Table des matières
+
+1. [Architecture du projet](#architecture-du-projet)
+2. [Stack technique](#stack-technique)
+3. [Services détaillés](#services-détaillés)a
+4. [Flux de communication](#flux-de-communication)
+5. [WebSocket en temps réel](#websocket-en-temps-réel)
+6. [Démarrage](#démarrage)
+7. [Comptes utilisateurs](#comptes-utilisateurs)
+8. [API GraphQL](#api-graphql)
+9. [API REST interne](#api-rest-interne)
+10. [Schéma de la base de données](#schéma-de-la-base-de-données)
+11. [Tests effectués](#tests-effectués)
+12. [Dépannage](#dépannage)
+
+---
+
+## Architecture du projet
+
+```
+project/
+├── gateway/              # API Gateway GraphQL (Apollo Server)
+│   ├── src/
+│   │   ├── server.js     # Point d'entrée (HTTP + WebSocket + Socket.IO)
+│   │   ├── config/       # Configuration des services REST
+│   │   ├── graphql/      # Schema, resolvers, typeDefs GraphQL
+│   │   ├── middlewares/   # Auth JWT, context builder
+│   │   └── socket/       # Connexions Socket.IO vers microservices
+│   └── Dockerfile
+│
+├── auth-service/         # Service d'authentification
+│   ├── src/
+│   │   ├── server.js     # Serveur HTTP + Socket.IO
+│   │   ├── controllers/  # register, login, profile
+│   │   ├── services/     # authService (bcrypt, JWT, seedAdmin)
+│   │   ├── repositories/ # CRUD utilisateurs (Sequelize)
+│   │   ├── validators/   # Validation Joi
+│   │   └── middlewares/   # Auth, error handler, validation
+│   └── Dockerfile
+│
+├── vehicle-service/      # Service de gestion des véhicules
+│   ├── src/
+│   │   ├── server.js     # Serveur HTTP + Socket.IO + simulation GPS
+│   │   ├── services/     # CRUD + simulation GPS temps réel
+│   │   └── models/       # Modèles Sequelize (Vehicle, VehiclePosition)
+│   └── Dockerfile
+│
+├── traffic-service/      # Service d'analyse de trafic
+│   ├── src/
+│   │   ├── server.js     # Serveur HTTP + Socket.IO + analyseur
+│   │   └── services/     # Analyse de densité, seed zones
+│   └── Dockerfile
+│
+├── incident-service/     # Service de gestion des incidents
+│   ├── src/
+│   │   ├── server.js     # Serveur HTTP + Socket.IO
+│   │   └── controllers/  # CRUD incidents
+│   └── Dockerfile
+│
+├── notification-service/ # Service de notifications
+│   ├── src/
+│   │   ├── server.js     # Serveur HTTP + Socket.IO
+│   │   └── controllers/  # CRUD notifications
+│   └── Dockerfile
+│
+├── frontend/             # Application React (SPA)
+│   ├── src/
+│   │   ├── App.jsx       # Routage (React Router)
+│   │   ├── context/      # AuthContext (JWT)
+│   │   ├── graphql/      # Apollo Client + opérations GraphQL
+│   │   ├── services/     # Socket.IO client
+│   │   └── pages/        # Login, Dashboard, Vehicles, Traffic, Incidents, Notifications
+│   ├── vite.config.js    # Configuration Vite (créé lors des correctifs)
+│   └── Dockerfile
+│
+├── docs/
+│   ├── schema.sql        # Schéma de la base de données
+│   ├── architecture.puml # Diagramme d'architecture PlantUML
+│   ├── use-case.puml     # Diagramme de cas d'utilisation
+│   └── class-diagram.puml # Diagramme de classes
+│
+├── postman/              # Collection Postman pour les tests
+├── docker-compose.yml    # Orquestration des 8 conteneurs
+└── .env                  # Variables d'environnement globales
+```
+
+---
+
+## Stack technique
+
+| Composant | Technologie |
+|-----------|-------------|
+| **Backend** | Node.js 22, Express 4 |
+| **API Gateway** | Apollo Server 4 (GraphQL) |
+| **Base de données** | MySQL 8 |
+| **ORM** | Sequelize 6 |
+| **Authentification** | JWT + bcryptjs |
+| **Validation** | Joi |
+| **WebSocket** | Socket.IO (client + serveur) |
+| **GraphQL Subscriptions** | graphql-ws |
+| **Frontend** | React 18, Vite 6 |
+| **GraphQL Client** | Apollo Client 3 |
+| **Carte** | Leaflet + react-leaflet |
+| **Icônes** | Lucide React |
+| **Conteneurisation** | Docker Compose |
+
+---
+
+## Services détaillés
+
+### 1. MySQL (`smart-traffic-mysql`)
+- **Port** : 3307 (hôte) → 3306 (conteneur)
+- **Base** : `smart_traffic`
+- **Tables** : `users`, `vehicles`, `vehicle_positions`, `traffic_zones`, `incidents`, `notifications`
+- **Healthcheck** : `mysqladmin ping` toutes les 10s
+
+### 2. Auth Service (`smart-traffic-auth`)
+- **Port** : 4001
+- **Routes REST** : `POST /register`, `POST /login`, `GET /profile`
+- **Sockets** : Non (service sans socket, appelé en REST par la gateway)
+- **Seed** : Crée automatiquement un admin au démarrage
+
+### 3. Vehicle Service (`smart-traffic-vehicle`)
+- **Port** : 4002
+- **Routes REST** : CRUD `/vehicles`, `GET /vehicles/:id/positions`
+- **Sockets** : Émet `vehicle:position` toutes les 5s (simulation GPS)
+- **Seed** : Crée 5 véhicules de démonstration
+
+### 4. Traffic Service (`smart-traffic-traffic`)
+- **Port** : 4003
+- **Routes REST** : `GET /traffic-zones`, `POST /traffic-zones`, `POST /traffic-zones/analyze`
+- **Sockets** : Émet `traffic:update` toutes les 10s (analyse de densité)
+- **Seed** : Crée 5 zones de trafic
+
+### 5. Incident Service (`smart-traffic-incident`)
+- **Port** : 4004
+- **Routes REST** : CRUD `/incidents`, `PATCH /incidents/:id/status`
+- **Sockets** : Émet `incident:created`, `incident:updated`
+
+### 6. Notification Service (`smart-traffic-notification`)
+- **Port** : 4005
+- **Routes REST** : CRUD `/notifications`, `PATCH /notifications/:id/read`
+- **Sockets** : Émet `notification:created`, `notification:read`
+
+### 7. Gateway (`smart-traffic-gateway`)
+- **Port** : 4000
+- **Rôle** : Point d'entrée unique, agrège tous les services
+- **GraphQL** : Queries, Mutations, Subscriptions
+- **Socket.IO** : 
+  - Connexion entrante (frontend) → redistribue les événements
+  - Connexion sortante (microservices) → écoute les événements temps réel
+
+### 8. Frontend (`smart-traffic-frontend`)
+- **Port** : 5173
+- **Stack** : React 18 + Vite 6 + React Router 6
+- **Pages** : Login, Dashboard, Vehicles (carte), Traffic, Incidents, Notifications
+- **Apollo Client** : GraphQL queries/mutations/subscriptions
+- **Socket.IO** : Réception temps réel des événements
+
+---
+
+## Flux de communication
+
+```
+                    ┌─────────────────────────────────────────┐
+                    │              NAVIGATEUR                  │
+                    │         http://localhost:5173            │
+                    └────┬──────────────┬─────────────┬───────┘
+                         │              │             │
+                    GraphQL        Socket.IO      HTTP Proxy
+                    (port 5173     (port 5173     (port 5173
+                     → proxy)       → proxy)       → proxy)
+                         │              │             │
+                    ┌────┴──────────────┴─────────────┴───────┐
+                    │            GATEWAY (port 4000)           │
+                    │  Apollo Server + Socket.IO (frontendIo)  │
+                    └────┬──────┬──────┬──────┬──────┬────────┘
+                         │      │      │      │      │
+                    REST REST REST REST REST  │  Socket.IO client
+                         │      │      │      │      │
+                    ┌────┴─┐ ┌─┴──┐ ┌─┴──┐ ┌─┴──┐ ┌─┴──────────┐
+                    │Auth  │ │Vehi│ │Traf│ │Inci│ │Notification │
+                    │(4001)│ │(4002│ │(403│ │(404│ │(4005)       │
+                    └──┬───┘ └──┬─┘ └──┬─┘ └──┬─┘ └──────┬─────┘
+                       └────────┴──────┴──────┴──────────┘
+                                      │
+                              ┌───────┴───────┐
+                              │   MySQL 8     │
+                              │   (port 3306) │
+                              └───────────────┘
+```
+
+---
+
+## WebSocket en temps réel ✅ (CORRIGÉ)
+
+### État actuel : **FONCTIONNEL**
+
+Toutes les connexions WebSocket sont établies sans erreur :
+
+```
+Gateway connected to incident-service socket
+Gateway connected to vehicle-service socket
+Gateway connected to traffic-service socket
+Gateway connected to notification-service socket
+```
+
+### Problème rencontré et corrigé
+
+**Avant correction** : Les connexions WebSocket entre la gateway et les microservices échouaient avec l'erreur `websocket error` avant de finalement se connecter après plusieurs tentatives.
+
+**Cause** : Le transport était configuré uniquement en mode `['websocket']` dans `serviceSockets.js`, sans fallback HTTP polling. Lors du démarrage initial, si la connexion WebSocket échouait (par exemple parce que le service cible n'était pas encore prêt), il n'y avait pas de mécanisme de fallback.
+
+**Correction** : Ajout du transport `polling` comme fallback dans `project/gateway/src/socket/serviceSockets.js` :
+
+```javascript
+transports: ['websocket', 'polling']  // Avant : ['websocket']
+```
+
+### Flux des événements temps réel
+
+| Événement | Source | Destinataire | Contenu |
+|-----------|--------|--------------|---------|
+| `vehicle:position` | Vehicle Service (toutes les 5s) | Frontend + GraphQL Subscriptions | Position GPS, vitesse |
+| `traffic:update` | Traffic Service (toutes les 10s) | Frontend + GraphQL Subscriptions | Niveau de trafic par zone |
+| `incident:created` | Incident Service | Frontend + GraphQL Subscriptions | Nouvel incident |
+| `incident:updated` | Incident Service | Frontend + GraphQL Subscriptions | Changement de statut |
+| `notification:created` | Notification Service | Frontend + GraphQL Subscriptions | Nouvelle notification |
+| `notification:read` | Notification Service | Frontend + GraphQL Subscriptions | Notification lue |
+
+### Architecture WebSocket
+
+```
+Microservice (Socket.IO Server)
+        │
+        │ Émet événement (ex: vehicle:position)
+        ▼
+Gateway (Socket.IO Client) → reçoit l'événement
+        │
+        ├─► FrontendIo (Socket.IO Server) → émet vers le frontend
+        │
+        └─► pubsub.publish() → GraphQL Subscription
+```
+
+---
+
+## Démarrage
+
+### Prérequis
+- Docker & Docker Compose
+- Git
+
+### Installation
+
+```bash
+# Cloner le projet
+git clone <url>
+cd project
+
+# Démarrer tous les services
+docker compose up --build
+
+# (Alternative) Démarrer en arrière-plan
+docker compose up -d --build
+```
+
+### URLs
+
+| Service | URL |
+|---------|-----|
+| **Frontend** | http://localhost:5173 |
+| **GraphQL Gateway** | http://localhost:4000/graphql |
+| **Health Check** | http://localhost:4000/health |
+| Auth Service | http://localhost:4001/health |
+| Vehicle Service | http://localhost:4002/health |
+| Traffic Service | http://localhost:4003/health |
+| Incident Service | http://localhost:4004/health |
+| Notification Service | http://localhost:4005/health |
+
+---
+
+## Comptes utilisateurs
+
+| Rôle | Email | Mot de passe |
+|------|-------|-------------|
+| **ADMIN** (plein accès) | `admin@traffic.local` | `Admin123!` |
+| **OPERATOR** (accès limité) | `user@traffic.local` | `User123!` |
+
+Le compte OPERATOR peut être créé via l'API GraphQL :
+```graphql
+mutation {
+  register(input: {
+    name: "User"
+    email: "user@traffic.local"
+    password: "User123!"
+    role: OPERATOR
+  }) {
+    token
+    user { id name email role }
+  }
+}
+```
+
+---
+
+## API GraphQL
+
+### Queries
+
+```graphql
+# Profil utilisateur
+query { me { id name email role } }
+
+# Liste des véhicules
+query { vehicles { id plateNumber model driverName status } }
+
+# Véhicule par ID
+query { vehicle(id: 1) { id plateNumber model } }
+
+# Positions d'un véhicule
+query { vehiclePositions(vehicleId: 1) { latitude longitude speed } }
+
+# Zones de trafic
+query { trafficZones { id name density level } }
+
+# Incidents
+query { incidents { id type description status zone } }
+
+# Incident par ID
+query { incident(id: 1) { id type description status } }
+
+# Notifications
+query { notifications { id title message type isRead } }
+```
+
+### Mutations
+
+```graphql
+# Connexion
+mutation { login(input: { email: "admin@traffic.local", password: "Admin123!" }) { token user { id name email role } } }
+
+# Inscription
+mutation { register(input: { name: "User", email: "user@traffic.local", password: "User123!", role: OPERATOR }) { token user { id name email role } } }
+
+# Créer un véhicule (ADMIN)
+mutation { createVehicle(input: { plateNumber: "AB-123-CD", model: "Tesla Model 3", driverName: "John Doe" }) { id plateNumber status } }
+
+# Analyser le trafic
+mutation { analyzeTraffic { id name density level } }
+
+# Créer un incident
+mutation { createIncident(input: { type: ACCIDENT, description: "Collision", zone: "Downtown" }) { id type status } }
+
+# Mettre à jour le statut d'un incident
+mutation { updateIncidentStatus(id: 1, status: IN_PROGRESS) { id status } }
+
+# Envoyer une notification
+mutation { sendNotification(input: { title: "Alerte", message: "Trafic dense", type: WARNING }) { id title } }
+
+# Marquer une notification comme lue
+mutation { markNotificationAsRead(id: 1) { id isRead } }
+```
+
+### Subscriptions
+
+```graphql
+# Écouter les mouvements des véhicules en temps réel
+subscription { vehicleMoved { vehicle { id plateNumber } position { latitude longitude speed } } }
+
+# Écouter les mises à jour de trafic
+subscription { trafficUpdated { id name density level } }
+
+# Écouter les nouveaux incidents
+subscription { incidentCreated { id type description status zone } }
+
+# Écouter les mises à jour d'incidents
+subscription { incidentUpdated { id type status } }
+
+# Écouter les nouvelles notifications
+subscription { notificationCreated { id title message type } }
+
+# Écouter les lectures de notifications
+subscription { notificationRead { id isRead } }
+```
+
+---
+
+## API REST interne
+
+### Auth Service (port 4001)
+| Méthode | Route | Description |
+|---------|-------|-------------|
+| POST | `/register` | Inscription |
+| POST | `/login` | Connexion |
+| GET | `/profile` | Profil (auth requis) |
+
+### Vehicle Service (port 4002)
+| Méthode | Route | Description |
+|---------|-------|-------------|
+| GET | `/vehicles` | Liste des véhicules |
+| POST | `/vehicles` | Créer un véhicule |
+| GET | `/vehicles/:id` | Détails d'un véhicule |
+| PUT | `/vehicles/:id` | Modifier un véhicule |
+| DELETE | `/vehicles/:id` | Supprimer un véhicule |
+| GET | `/vehicles/:id/positions` | Positions d'un véhicule |
+
+### Traffic Service (port 4003)
+| Méthode | Route | Description |
+|---------|-------|-------------|
+| GET | `/traffic-zones` | Liste des zones |
+| POST | `/traffic-zones` | Créer une zone |
+| POST | `/traffic-zones/analyze` | Analyser le trafic |
+
+### Incident Service (port 4004)
+| Méthode | Route | Description |
+|---------|-------|-------------|
+| GET | `/incidents` | Liste des incidents |
+| POST | `/incidents` | Créer un incident |
+| GET | `/incidents/:id` | Détails d'un incident |
+| PATCH | `/incidents/:id/status` | Changer le statut |
+
+### Notification Service (port 4005)
+| Méthode | Route | Description |
+|---------|-------|-------------|
+| GET | `/notifications` | Liste des notifications |
+| POST | `/notifications` | Créer une notification |
+| PATCH | `/notifications/:id/read` | Marquer comme lue |
+
+---
+
+## Schéma de la base de données
+
+```sql
+-- Table des utilisateurs
+users (id, name, email, password, role ENUM('ADMIN','OPERATOR'), createdAt, updatedAt)
+
+-- Table des véhicules
+vehicles (id, plateNumber, model, driverName, status ENUM('ACTIVE','INACTIVE','MAINTENANCE'), createdAt, updatedAt)
+
+-- Table des positions GPS
+vehicle_positions (id, vehicleId FK, latitude, longitude, speed, createdAt, updatedAt)
+
+-- Table des zones de trafic
+traffic_zones (id, name, density, level ENUM('LOW','MEDIUM','HIGH'), createdAt, updatedAt)
+
+-- Table des incidents
+incidents (id, type ENUM('ACCIDENT','ROADWORK','CLOSED_ROAD','TRAFFIC_JAM'), description, status ENUM('REPORTED','IN_PROGRESS','RESOLVED'), zone, createdAt, updatedAt)
+
+-- Table des notifications
+notifications (id, title, message, type ENUM('INFO','WARNING','CRITICAL'), isRead BOOLEAN, createdAt, updatedAt)
+```
+
+---
+
+## Tests effectués
+
+### Avant correction
+- ❌ Gateway : boucle de redémarrage (`ERR_PACKAGE_PATH_NOT_EXPORTED`)
+- ❌ Frontend : pas de `vite.config.js`, pas de compilation JSX
+- ❌ Login : rejeté (validation Joi, TLD `.local` non reconnu)
+- ❌ WebSocket : erreurs de connexion initiales
+
+### Après correction ✅
+- ✅ Gateway : démarre et reste UP (lisible sur `/health`)
+- ✅ Frontend : compilation réussie, page d'accueil accessible (HTTP 200)
+- ✅ Login ADMIN : GraphQL mutation `login` retourne 200 avec token
+- ✅ Login OPERATOR : création via API réussie (status 200)
+- ✅ WebSocket : toutes les connexions établies sans erreur
+- ✅ Tous les conteneurs : statut "Up" (aucun restart)
+
+### Captures de tests
+
+```
+# Health check gateway
+curl http://localhost:4000/health
+{"service":"graphql-gateway","status":"UP"}
+
+# Login via GraphQL
+mutation Login($input: LoginInput!) { login(input: $input) { token user { id name email role } } }
+→ Status 200, token JWT reçu
+
+# Frontend
+curl http://localhost:5173 → HTTP 200
+```
+
+---
+
+## Dépannage
+
+### Problème : Gateway ne démarre pas
+```bash
+docker compose logs gateway
+# Vérifier l'erreur
+docker compose up -d --force-recreate gateway --build
+```
+
+### Problème : Les services ne se connectent pas à MySQL
+```bash
+docker compose logs mysql
+docker compose restart mysql
+```
+
+### Problème : WebSocket ne fonctionne pas
+```bash
+# Vérifier les logs de la gateway
+docker compose logs gateway | grep socket
+
+# Redémarrer la gateway
+docker compose up -d --force-recreate gateway --build
+```
+
+### Problème : "Validation failed" lors du login
+Le validateur Joi rejette les emails avec des TLD non standards (`.local`, `.test`).
+Le correctif a été appliqué (désactivation de la vérification TLD).
+
+### Redémarrer tous les services
+```bash
+cd project
+docker compose down
+docker compose up -d --build
+```
+
+---
+
+## Fichiers modifiés lors des correctifs
+
+| Fichier | Modification |
+|---------|-------------|
+| `project/frontend/vite.config.js` | **Créé** - Configuration Vite + React, proxy GraphQL/Socket.IO |
+| `project/auth-service/src/validators/authValidator.js` | **Corrigé** - Ajout `tlds: { allow: false }` pour accepter les emails `.local` |
+| `project/gateway/src/socket/serviceSockets.js` | **Corrigé** - Ajout transport `polling` en fallback pour WebSocket |
+
+---
+
+Documentation générée le 21/05/2026.

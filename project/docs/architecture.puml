@@ -1,0 +1,32 @@
+@startuml
+title Smart Urban Traffic Management Platform - Architecture
+actor Operator
+actor Admin
+node "React Frontend" as FE
+node "GraphQL Gateway\nApollo + Socket.IO" as GW
+database "MySQL" as DB
+node "Auth Service" as AUTH
+node "Vehicle Service" as VEH
+node "Traffic Service" as TRAF
+node "Incident Service" as INC
+node "Notification Service" as NOTIF
+
+Operator --> FE
+Admin --> FE
+FE --> GW : GraphQL + Socket.IO
+GW --> AUTH : REST aggregation
+GW --> VEH
+GW --> TRAF
+GW --> INC
+GW --> NOTIF
+AUTH --> DB
+VEH --> DB
+TRAF --> DB
+INC --> DB
+NOTIF --> DB
+VEH --> GW : live vehicle positions
+TRAF --> GW : live traffic levels
+INC --> GW : live incidents
+NOTIF --> GW : live notifications
+@enduml
+

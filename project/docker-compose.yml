@@ -1,0 +1,123 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: smart-traffic-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-smart_traffic}
+      MYSQL_USER: ${MYSQL_USER:-traffic_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-traffic_password}
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docs/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - smart-traffic-net
+
+  auth-service:
+    build: ./auth-service
+    container_name: smart-traffic-auth
+    restart: unless-stopped
+    env_file: ./auth-service/.env
+    ports:
+      - "4001:4001"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - smart-traffic-net
+
+  vehicle-service:
+    build: ./vehicle-service
+    container_name: smart-traffic-vehicle
+    restart: unless-stopped
+    env_file: ./vehicle-service/.env
+    ports:
+      - "4002:4002"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - smart-traffic-net
+
+  traffic-service:
+    build: ./traffic-service
+    container_name: smart-traffic-traffic
+    restart: unless-stopped
+    env_file: ./traffic-service/.env
+    ports:
+      - "4003:4003"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - smart-traffic-net
+
+  incident-service:
+    build: ./incident-service
+    container_name: smart-traffic-incident
+    restart: unless-stopped
+    env_file: ./incident-service/.env
+    ports:
+      - "4004:4004"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - smart-traffic-net
+
+  notification-service:
+    build: ./notification-service
+    container_name: smart-traffic-notification
+    restart: unless-stopped
+    env_file: ./notification-service/.env
+    ports:
+      - "4005:4005"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - smart-traffic-net
+
+  gateway:
+    build: ./gateway
+    container_name: smart-traffic-gateway
+    restart: unless-stopped
+    env_file: ./gateway/.env
+    ports:
+      - "4000:4000"
+    depends_on:
+      - auth-service
+      - vehicle-service
+      - traffic-service
+      - incident-service
+      - notification-service
+    networks:
+      - smart-traffic-net
+
+  frontend:
+    build: ./frontend
+    container_name: smart-traffic-frontend
+    restart: unless-stopped
+    env_file: ./frontend/.env
+    ports:
+      - "5173:5173"
+    depends_on:
+      - gateway
+    networks:
+      - smart-traffic-net
+
+volumes:
+  mysql_data:
+
+networks:
+  smart-traffic-net:
+    driver: bridge
+

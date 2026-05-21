@@ -1,0 +1,50 @@
+@startuml
+title Main Domain Classes
+class User {
+  id
+  name
+  email
+  password
+  role
+}
+class Vehicle {
+  id
+  plateNumber
+  model
+  driverName
+  status
+}
+class VehiclePosition {
+  id
+  vehicleId
+  latitude
+  longitude
+  speed
+  createdAt
+}
+class TrafficZone {
+  id
+  name
+  density
+  level
+}
+class Incident {
+  id
+  type
+  description
+  status
+  zone
+}
+class Notification {
+  id
+  title
+  message
+  type
+  isRead
+}
+Vehicle "1" --> "*" VehiclePosition
+TrafficZone "1" --> "*" Incident : zone name
+Incident ..> Notification : triggers
+TrafficZone ..> Notification : HIGH traffic triggers
+@enduml
+
