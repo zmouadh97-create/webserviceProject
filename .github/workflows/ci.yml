@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service:
+          - project/auth-service
+          - project/vehicle-service
+          - project/traffic-service
+          - project/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ matrix.service }}/package-lock.json
+      - name: Install dependencies
+        working-directory: ${{ matrix.service }}
+        run: npm ci
+      - name: Test services
+        if: matrix.service != 'project/frontend'
+        working-directory: ${{ matrix.service }}
+        run: npm test
+      - name: Build frontend
+        if: matrix.service == 'project/frontend'
+        working-directory: ${{ matrix.service }}
+        run: npm run build
+

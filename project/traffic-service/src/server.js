@@ -3,7 +3,6 @@ import http from 'http';
 import { Server } from 'socket.io';
 import { createApp } from './app.js';
 import { connectDatabase } from './config/database.js';
-import './models/VehiclePosition.js';
 import { trafficService } from './services/trafficService.js';
 
 dotenv.config();
@@ -33,4 +32,3 @@ start().catch((error) => {
   console.error('Traffic service failed to start', error);
   process.exit(1);
 });
-

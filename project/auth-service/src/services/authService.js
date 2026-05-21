@@ -18,6 +18,10 @@ const signToken = (user) => jwt.sign(
 
 export const authService = {
   async register(payload) {
+    return this.createUser({ ...payload, role: 'OPERATOR' });
+  },
+
+  async createUser(payload) {
     const existing = await userRepository.findByEmail(payload.email);
     if (existing) {
       const error = new Error('Email already registered');
@@ -78,9 +82,8 @@ export const authService = {
     await userRepository.create({
       name: 'System Administrator',
       email,
-      password: await bcrypt.hash('Admin123!', 12),
+      password: await bcrypt.hash('Admin123!2026', 12),
       role: 'ADMIN'
     });
   }
 };
-

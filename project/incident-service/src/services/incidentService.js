@@ -53,7 +53,8 @@ export const incidentService = {
       title: incident.type === 'CLOSED_ROAD' ? 'Road closed' : 'New incident reported',
       message: `${incident.type} reported in ${incident.zone}: ${incident.description}`,
       type: notificationTypeByIncident(incident.type)
+    }, {
+      headers: { 'x-internal-service-token': process.env.INTERNAL_SERVICE_TOKEN }
     });
   }
 };
-

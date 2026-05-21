@@ -58,6 +58,10 @@ export const resolvers = {
   Mutation: {
     register: (_, { input }) => unwrap(clients.auth.post('/register', input)),
     login: (_, { input }) => unwrap(clients.auth.post('/login', input)),
+    createUser: (_, { input }, context) => {
+      requireRole(context, ['ADMIN']);
+      return unwrap(clients.auth.post('/users', input, { headers: authHeaders(context) }));
+    },
     createVehicle: (_, { input }, context) => {
       requireRole(context, ['ADMIN']);
       return unwrap(clients.vehicle.post('/vehicles', input, { headers: authHeaders(context) }));
@@ -70,6 +74,10 @@ export const resolvers = {
       requireRole(context, ['ADMIN']);
       const result = await unwrap(clients.vehicle.delete(`/vehicles/${id}`, { headers: authHeaders(context) }));
       return Boolean(result.deleted);
+    },
+    recordVehiclePosition: (_, { vehicleId, input }, context) => {
+      requireAuth(context);
+      return unwrap(clients.vehicle.post(`/vehicles/${vehicleId}/positions`, input, { headers: authHeaders(context) }));
     },
     createTrafficZone: (_, { input }, context) => {
       requireRole(context, ['ADMIN']);

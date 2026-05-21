@@ -55,6 +55,29 @@ export const vehicleService = {
     return vehicleRepository.positionsByVehicle(vehicleId);
   },
 
+  async createPosition(vehicleId, payload, io) {
+    const vehicle = await vehicleRepository.findById(vehicleId);
+    if (!vehicle) {
+      const error = new Error('Vehicle not found');
+      error.status = 404;
+      throw error;
+    }
+
+    const position = await vehicleRepository.createPosition({
+      vehicleId,
+      latitude: payload.latitude,
+      longitude: payload.longitude,
+      speed: payload.speed
+    });
+
+    io?.emit('vehicle:position', { vehicle, position });
+    return position;
+  },
+
+  async getRecentPositions(minutes) {
+    return vehicleRepository.recentPositions(Number(minutes || 2));
+  },
+
   async seedVehicles() {
     const existing = await vehicleRepository.findAll();
     if (existing.length) return;
@@ -103,4 +126,3 @@ export const vehicleService = {
     }, interval);
   }
 };
-

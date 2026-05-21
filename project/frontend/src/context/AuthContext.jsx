@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { connectSocket, disconnectSocket } from '../services/socket.js';
 
 const AuthContext = createContext(null);
@@ -36,6 +36,19 @@ export const AuthProvider = ({ children }) => {
 
   const isAuthenticated = Boolean(token);
   const role = token ? parseJwt(token)?.role || user?.role : null;
+
+  useEffect(() => {
+    if (!token) return;
+
+    const payload = parseJwt(token);
+    const expiresAt = payload?.exp ? payload.exp * 1000 : null;
+    if (expiresAt && expiresAt <= Date.now()) {
+      logout();
+      return;
+    }
+
+    connectSocket();
+  }, [token, logout]);
 
   const value = useMemo(() => ({
     token,

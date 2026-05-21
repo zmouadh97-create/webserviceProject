@@ -102,7 +102,13 @@ export const typeDefs = `#graphql
     name: String!
     email: String!
     password: String!
-    role: UserRole
+  }
+
+  input CreateUserInput {
+    name: String!
+    email: String!
+    password: String!
+    role: UserRole!
   }
 
   input LoginInput {
@@ -122,6 +128,12 @@ export const typeDefs = `#graphql
     model: String
     driverName: String
     status: VehicleStatus
+  }
+
+  input VehiclePositionInput {
+    latitude: Float!
+    longitude: Float!
+    speed: Float!
   }
 
   input TrafficZoneInput {
@@ -155,9 +167,11 @@ export const typeDefs = `#graphql
   type Mutation {
     register(input: RegisterInput!): AuthPayload!
     login(input: LoginInput!): AuthPayload!
+    createUser(input: CreateUserInput!): AuthPayload!
     createVehicle(input: VehicleInput!): Vehicle!
     updateVehicle(id: ID!, input: UpdateVehicleInput!): Vehicle!
     deleteVehicle(id: ID!): Boolean!
+    recordVehiclePosition(vehicleId: ID!, input: VehiclePositionInput!): VehiclePosition!
     createTrafficZone(input: TrafficZoneInput!): TrafficZone!
     analyzeTraffic: [TrafficZone!]!
     createIncident(input: IncidentInput!): Incident!
@@ -175,4 +189,3 @@ export const typeDefs = `#graphql
     notificationRead: Notification!
   }
 `;
-

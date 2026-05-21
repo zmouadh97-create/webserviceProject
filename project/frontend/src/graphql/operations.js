@@ -18,6 +18,15 @@ export const REGISTER_MUTATION = gql`
   }
 `;
 
+export const CREATE_USER_MUTATION = gql`
+  mutation CreateUser($input: CreateUserInput!) {
+    createUser(input: $input) {
+      token
+      user { id name email role }
+    }
+  }
+`;
+
 export const ME_QUERY = gql`
   query Me { me { id name email role } }
 `;
@@ -67,6 +76,14 @@ export const UPDATE_VEHICLE_MUTATION = gql`
 export const DELETE_VEHICLE_MUTATION = gql`
   mutation DeleteVehicle($id: ID!) {
     deleteVehicle(id: $id)
+  }
+`;
+
+export const RECORD_VEHICLE_POSITION_MUTATION = gql`
+  mutation RecordVehiclePosition($vehicleId: ID!, $input: VehiclePositionInput!) {
+    recordVehiclePosition(vehicleId: $vehicleId, input: $input) {
+      id vehicleId latitude longitude speed createdAt
+    }
   }
 `;
 

@@ -1,38 +1,40 @@
 # Smart Urban Traffic Management Platform
 
-Plateforme académique professionnelle de gestion intelligente du trafic urbain, basée sur une architecture microservices distribuée.
+Plateforme microservices de supervision du trafic urbain avec API Gateway GraphQL, authentification JWT, simulation GPS, analyse de congestion, incidents, notifications temps reel et dashboard React.
 
 ## Stack
 
-- Backend microservices: Node.js, Express
-- API Gateway: GraphQL avec Apollo Server
-- Base de données: MySQL 8
-- ORM: Sequelize
-- Authentification: JWT + bcrypt
-- Validation: Joi
-- Temps réel: Socket.IO
+- Backend: Node.js, Express
+- API Gateway: Apollo Server GraphQL
+- Database: MySQL 8 + Sequelize
+- Auth: JWT, bcrypt, roles `ADMIN` et `OPERATOR`
+- Validation: Joi + sanitization backend
+- Realtime: Socket.IO + GraphQL subscriptions
 - Frontend: React, Apollo Client, React Router, React Leaflet
-- Conteneurisation: Docker Compose
+- DevOps: Docker Compose, healthchecks, lockfiles npm
+- Tests: Jest + Supertest
 
-## Structure
+## Architecture
 
 ```text
-project/
-├── gateway/
-├── auth-service/
-├── vehicle-service/
-├── traffic-service/
-├── incident-service/
-├── notification-service/
-├── frontend/
-├── docker-compose.yml
-└── README.md
+frontend React
+  -> GraphQL Gateway
+      -> auth-service
+      -> vehicle-service
+      -> traffic-service
+      -> incident-service
+      -> notification-service
+services -> MySQL
+services -> Socket.IO events -> Gateway -> Frontend
 ```
 
-## Démarrage
+Le `traffic-service` ne lit pas directement les tables du `vehicle-service`. Il recupere les positions recentes via l'API interne protegee du `vehicle-service`.
+
+## Demarrage
 
 ```bash
 cd project
+cp .env.example .env
 docker compose up --build
 ```
 
@@ -40,127 +42,104 @@ URLs:
 
 - Frontend: http://localhost:5173
 - GraphQL Gateway: http://localhost:4000/graphql
-- Auth service: http://localhost:4001/health
-- Vehicle service: http://localhost:4002/health
-- Traffic service: http://localhost:4003/health
-- Incident service: http://localhost:4004/health
-- Notification service: http://localhost:4005/health
+- Health gateway: http://localhost:4000/health
 
-Un compte administrateur est créé automatiquement au démarrage de `auth-service`:
+Compte admin cree automatiquement:
 
 - Email: `admin@traffic.local`
-- Mot de passe: `Admin123!`
+- Mot de passe: `Admin123!2026`
 
-## Principe d'architecture
+Si un ancien volume MySQL existe deja avec l'ancien mot de passe, supprimer le volume avant de relancer:
 
-Le frontend communique uniquement avec la gateway GraphQL pour les opérations métier. La gateway agrège les microservices REST internes et expose:
+```bash
+docker compose down -v
+docker compose up --build
+```
 
-- Queries: véhicules, zones de trafic, incidents, notifications, profil
-- Mutations: authentification, CRUD véhicules, incidents, notifications
-- Subscriptions: mouvements véhicules, incidents live, trafic live, notifications live
+## Securite
 
-Les flux temps réel des microservices sont remontés vers la gateway via Socket.IO, puis redistribués au frontend par Socket.IO et GraphQL subscriptions.
+- L'inscription publique cree toujours un `OPERATOR`.
+- Seul un `ADMIN` authentifie peut creer un autre `ADMIN` via `createUser`.
+- Les endpoints internes utilisent le header `x-internal-service-token`.
+- Password policy: minimum 10 caracteres, majuscule, minuscule, chiffre, caractere special.
+- Protection brute force sur login/register avec `express-rate-limit`.
+- Validation Joi avec `stripUnknown`.
+- Sanitization simple des chaines envoyees au service auth.
 
-## Exemples GraphQL
+## Tests
 
-### Login
+```bash
+cd auth-service && npm test
+cd ../vehicle-service && npm test
+cd ../traffic-service && npm test
+```
+
+## Requetes GraphQL utiles
+
+Login:
 
 ```graphql
 mutation {
-  login(input: { email: "admin@traffic.local", password: "Admin123!" }) {
+  login(input: { email: "admin@traffic.local", password: "Admin123!2026" }) {
     token
-    user {
-      id
-      name
-      email
-      role
-    }
+    user { id name email role }
   }
 }
 ```
 
-### Liste véhicules
-
-```graphql
-query {
-  vehicles {
-    id
-    plateNumber
-    model
-    driverName
-    status
-    latestPosition {
-      latitude
-      longitude
-      speed
-      createdAt
-    }
-  }
-}
-```
-
-### Créer un incident
+Creer un admin, avec token ADMIN:
 
 ```graphql
 mutation {
-  createIncident(input: {
-    type: ACCIDENT
-    description: "Collision sur avenue principale"
-    zone: "Downtown"
+  createUser(input: {
+    name: "Admin Two"
+    email: "admin2@example.com"
+    password: "AdminTwo1!2026"
+    role: ADMIN
   }) {
+    user { id name email role }
+  }
+}
+```
+
+Ajouter une position GPS manuelle:
+
+```graphql
+mutation {
+  recordVehiclePosition(
+    vehicleId: 1
+    input: { latitude: 36.8065, longitude: 10.1815, speed: 38.5 }
+  ) {
     id
-    status
+    vehicleId
+    latitude
+    longitude
+    speed
     createdAt
   }
 }
 ```
 
-## REST interne des services
+Analyser le trafic:
 
-Ces routes sont utilisées par la gateway et restent utiles pour les tests Postman.
+```graphql
+mutation {
+  analyzeTraffic {
+    id
+    name
+    density
+    level
+  }
+}
+```
 
-### Auth Service
+## Livrables
 
-- `POST /register`
-- `POST /login`
-- `GET /profile`
-
-### Vehicle Service
-
-- `GET /vehicles`
-- `POST /vehicles`
-- `GET /vehicles/:id`
-- `PUT /vehicles/:id`
-- `DELETE /vehicles/:id`
-- `GET /vehicles/:id/positions`
-
-### Traffic Service
-
-- `GET /traffic-zones`
-- `POST /traffic-zones`
-- `POST /traffic-zones/analyze`
-
-### Incident Service
-
-- `GET /incidents`
-- `POST /incidents`
-- `GET /incidents/:id`
-- `PATCH /incidents/:id/status`
-
-### Notification Service
-
-- `GET /notifications`
-- `POST /notifications`
-- `PATCH /notifications/:id/read`
-
-## UML et documentation
-
-Les diagrammes PlantUML sont dans `docs/`:
-
-- `architecture.puml`
-- `use-case.puml`
-- `class-diagram.puml`
-
-Le schéma SQL est disponible dans `docs/schema.sql`.
-La collection Postman est disponible dans `postman/SmartUrbanTraffic.postman_collection.json`.
-
+- Code source complet
+- `docker-compose.yml`
+- Schema SQL: `docs/schema.sql`
+- Diagrammes UML: `docs/*.puml`
+- Collection Postman: `postman/SmartUrbanTraffic.postman_collection.json`
+- Requetes GraphQL dans ce README
+- Dashboard React
+- Tests minimum Jest/Supertest

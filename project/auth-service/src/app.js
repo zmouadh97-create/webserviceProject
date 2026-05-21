@@ -3,6 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { authRoutes } from './routes/authRoutes.js';
 import { errorHandler, notFound } from './middlewares/errorHandler.js';
+import { sanitizeRequest } from './middlewares/sanitize.js';
 
 export const createApp = () => {
   const app = express();
@@ -10,6 +11,7 @@ export const createApp = () => {
   app.use(helmet());
   app.use(cors({ origin: process.env.FRONTEND_URL || '*', credentials: true }));
   app.use(express.json());
+  app.use(sanitizeRequest);
 
   app.get('/health', (req, res) => res.json({ service: 'auth-service', status: 'UP' }));
   app.use('/', authRoutes);
@@ -19,4 +21,3 @@ export const createApp = () => {
 
   return app;
 };
-

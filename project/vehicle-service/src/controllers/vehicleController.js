@@ -49,6 +49,25 @@ export const vehicleController = {
     } catch (error) {
       next(error);
     }
+  },
+
+  async createPosition(req, res, next) {
+    try {
+      res.status(201).json(await vehicleService.createPosition(
+        req.params.id,
+        req.body,
+        req.app.get('io')
+      ));
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async recentPositions(req, res, next) {
+    try {
+      res.json(await vehicleService.getRecentPositions(req.query.minutes));
+    } catch (error) {
+      next(error);
+    }
   }
 };
-

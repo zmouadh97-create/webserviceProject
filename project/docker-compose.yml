@@ -25,9 +25,24 @@ services:
     build: ./auth-service
     container_name: smart-traffic-auth
     restart: unless-stopped
-    env_file: ./auth-service/.env
+    environment:
+      PORT: 4001
+      NODE_ENV: production
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${MYSQL_DATABASE:-smart_traffic}
+      DB_USER: ${MYSQL_USER:-traffic_user}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-traffic_password}
+      JWT_SECRET: ${JWT_SECRET:-change-this-jwt-secret}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
     ports:
       - "4001:4001"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     depends_on:
       mysql:
         condition: service_healthy
@@ -38,9 +53,25 @@ services:
     build: ./vehicle-service
     container_name: smart-traffic-vehicle
     restart: unless-stopped
-    env_file: ./vehicle-service/.env
+    environment:
+      PORT: 4002
+      NODE_ENV: production
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${MYSQL_DATABASE:-smart_traffic}
+      DB_USER: ${MYSQL_USER:-traffic_user}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-traffic_password}
+      JWT_SECRET: ${JWT_SECRET:-change-this-jwt-secret}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-change-this-internal-token}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      GPS_INTERVAL_MS: ${GPS_INTERVAL_MS:-5000}
     ports:
       - "4002:4002"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     depends_on:
       mysql:
         condition: service_healthy
@@ -51,11 +82,31 @@ services:
     build: ./traffic-service
     container_name: smart-traffic-traffic
     restart: unless-stopped
-    env_file: ./traffic-service/.env
+    environment:
+      PORT: 4003
+      NODE_ENV: production
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${MYSQL_DATABASE:-smart_traffic}
+      DB_USER: ${MYSQL_USER:-traffic_user}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-traffic_password}
+      JWT_SECRET: ${JWT_SECRET:-change-this-jwt-secret}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-change-this-internal-token}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      VEHICLE_SERVICE_URL: http://vehicle-service:4002
+      NOTIFICATION_SERVICE_URL: http://notification-service:4005
+      TRAFFIC_ANALYSIS_INTERVAL_MS: ${TRAFFIC_ANALYSIS_INTERVAL_MS:-10000}
     ports:
       - "4003:4003"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4003/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     depends_on:
       mysql:
+        condition: service_healthy
+      vehicle-service:
         condition: service_healthy
     networks:
       - smart-traffic-net
@@ -64,9 +115,25 @@ services:
     build: ./incident-service
     container_name: smart-traffic-incident
     restart: unless-stopped
-    env_file: ./incident-service/.env
+    environment:
+      PORT: 4004
+      NODE_ENV: production
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${MYSQL_DATABASE:-smart_traffic}
+      DB_USER: ${MYSQL_USER:-traffic_user}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-traffic_password}
+      JWT_SECRET: ${JWT_SECRET:-change-this-jwt-secret}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-change-this-internal-token}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      NOTIFICATION_SERVICE_URL: http://notification-service:4005
     ports:
       - "4004:4004"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4004/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     depends_on:
       mysql:
         condition: service_healthy
@@ -77,9 +144,24 @@ services:
     build: ./notification-service
     container_name: smart-traffic-notification
     restart: unless-stopped
-    env_file: ./notification-service/.env
+    environment:
+      PORT: 4005
+      NODE_ENV: production
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${MYSQL_DATABASE:-smart_traffic}
+      DB_USER: ${MYSQL_USER:-traffic_user}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-traffic_password}
+      JWT_SECRET: ${JWT_SECRET:-change-this-jwt-secret}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-change-this-internal-token}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
     ports:
       - "4005:4005"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4005/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     depends_on:
       mysql:
         condition: service_healthy
@@ -90,15 +172,34 @@ services:
     build: ./gateway
     container_name: smart-traffic-gateway
     restart: unless-stopped
-    env_file: ./gateway/.env
+    environment:
+      PORT: 4000
+      NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:-change-this-jwt-secret}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      AUTH_SERVICE_URL: http://auth-service:4001
+      VEHICLE_SERVICE_URL: http://vehicle-service:4002
+      TRAFFIC_SERVICE_URL: http://traffic-service:4003
+      INCIDENT_SERVICE_URL: http://incident-service:4004
+      NOTIFICATION_SERVICE_URL: http://notification-service:4005
     ports:
       - "4000:4000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     depends_on:
-      - auth-service
-      - vehicle-service
-      - traffic-service
-      - incident-service
-      - notification-service
+      auth-service:
+        condition: service_healthy
+      vehicle-service:
+        condition: service_healthy
+      traffic-service:
+        condition: service_healthy
+      incident-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
     networks:
       - smart-traffic-net
 
@@ -106,11 +207,15 @@ services:
     build: ./frontend
     container_name: smart-traffic-frontend
     restart: unless-stopped
-    env_file: ./frontend/.env
+    environment:
+      VITE_GRAPHQL_URL: ${VITE_GRAPHQL_URL:-http://localhost:4000/graphql}
+      VITE_GRAPHQL_WS_URL: ${VITE_GRAPHQL_WS_URL:-ws://localhost:4000/graphql}
+      VITE_SOCKET_URL: ${VITE_SOCKET_URL:-http://localhost:4000}
     ports:
       - "5173:5173"
     depends_on:
-      - gateway
+      gateway:
+        condition: service_healthy
     networks:
       - smart-traffic-net
 
@@ -120,4 +225,3 @@ volumes:
 networks:
   smart-traffic-net:
     driver: bridge
-

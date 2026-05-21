@@ -20,6 +20,7 @@ const start = async () => {
     cors: { origin: process.env.FRONTEND_URL || '*', credentials: true }
   });
 
+  app.set('io', io);
   io.on('connection', (socket) => {
     console.log(`Vehicle socket connected: ${socket.id}`);
   });
@@ -35,4 +36,3 @@ start().catch((error) => {
   console.error('Vehicle service failed to start', error);
   process.exit(1);
 });
-

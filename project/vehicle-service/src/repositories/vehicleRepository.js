@@ -1,5 +1,6 @@
 import { Vehicle } from '../models/Vehicle.js';
 import { VehiclePosition } from '../models/VehiclePosition.js';
+import { Op } from 'sequelize';
 
 export const vehicleRepository = {
   create: (payload) => Vehicle.create(payload),
@@ -23,9 +24,16 @@ export const vehicleRepository = {
     order: [['createdAt', 'DESC']],
     limit
   }),
+  recentPositions: (minutes = 2) => VehiclePosition.findAll({
+    where: {
+      createdAt: {
+        [Op.gte]: new Date(Date.now() - minutes * 60 * 1000)
+      }
+    },
+    order: [['createdAt', 'DESC']]
+  }),
   latestPosition: (vehicleId) => VehiclePosition.findOne({
     where: { vehicleId },
     order: [['createdAt', 'DESC']]
   })
 };
-

@@ -22,7 +22,7 @@ export const trafficService = {
 
   async analyze(io) {
     const zones = await trafficRepository.findZones();
-    const positions = await trafficRepository.recentPositions();
+    const positions = await this.fetchRecentVehiclePositions();
     const zoneCount = Math.max(zones.length, 1);
     const updates = [];
 
@@ -48,7 +48,17 @@ export const trafficService = {
       title: 'High traffic detected',
       message: `Traffic congestion detected in ${zone.name}. Density: ${zone.density} vehicles.`,
       type: 'CRITICAL'
+    }, {
+      headers: { 'x-internal-service-token': process.env.INTERNAL_SERVICE_TOKEN }
     });
+  },
+
+  async fetchRecentVehiclePositions() {
+    const response = await axios.get(`${process.env.VEHICLE_SERVICE_URL}/vehicles/positions/recent`, {
+      headers: { 'x-internal-service-token': process.env.INTERNAL_SERVICE_TOKEN },
+      params: { minutes: 2 }
+    });
+    return response.data;
   },
 
   async seedZones() {
@@ -67,4 +77,3 @@ export const trafficService = {
     }, interval);
   }
 };
-

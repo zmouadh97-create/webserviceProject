@@ -5,23 +5,65 @@
   },
   "variable": [
     { "key": "gateway", "value": "http://localhost:4000/graphql" },
-    { "key": "token", "value": "" }
+    { "key": "token", "value": "" },
+    { "key": "vehicleId", "value": "1" },
+    { "key": "incidentId", "value": "1" },
+    { "key": "notificationId", "value": "1" }
   ],
   "item": [
     {
-      "name": "GraphQL Login",
+      "name": "Auth - Login admin",
       "request": {
         "method": "POST",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
         "url": "{{gateway}}",
         "body": {
           "mode": "raw",
-          "raw": "{\"query\":\"mutation Login($input: LoginInput!) { login(input: $input) { token user { id name email role } } }\",\"variables\":{\"input\":{\"email\":\"admin@traffic.local\",\"password\":\"Admin123!\"}}}"
+          "raw": "{\"query\":\"mutation Login($input: LoginInput!) { login(input: $input) { token user { id name email role } } }\",\"variables\":{\"input\":{\"email\":\"admin@traffic.local\",\"password\":\"Admin123!2026\"}}}"
         }
       }
     },
     {
-      "name": "GraphQL Vehicles",
+      "name": "Auth - Register operator success",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{gateway}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\":\"mutation Register($input: RegisterInput!) { register(input: $input) { token user { id name email role } } }\",\"variables\":{\"input\":{\"name\":\"Operator One\",\"email\":\"operator1@example.com\",\"password\":\"Operator1!2026\"}}}"
+        }
+      }
+    },
+    {
+      "name": "Auth - Create admin forbidden without token",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{gateway}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\":\"mutation CreateUser($input: CreateUserInput!) { createUser(input: $input) { user { id role } } }\",\"variables\":{\"input\":{\"name\":\"Admin Two\",\"email\":\"admin2@example.com\",\"password\":\"AdminTwo1!2026\",\"role\":\"ADMIN\"}}}"
+        }
+      }
+    },
+    {
+      "name": "Auth - Create admin success",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{gateway}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\":\"mutation CreateUser($input: CreateUserInput!) { createUser(input: $input) { token user { id name email role } } }\",\"variables\":{\"input\":{\"name\":\"Admin Two\",\"email\":\"admin2@example.com\",\"password\":\"AdminTwo1!2026\",\"role\":\"ADMIN\"}}}"
+        }
+      }
+    },
+    {
+      "name": "Vehicles - List",
       "request": {
         "method": "POST",
         "header": [
@@ -36,7 +78,67 @@
       }
     },
     {
-      "name": "GraphQL Create Incident",
+      "name": "Vehicles - Create",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{gateway}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\":\"mutation CreateVehicle($input: VehicleInput!) { createVehicle(input: $input) { id plateNumber model driverName status } }\",\"variables\":{\"input\":{\"plateNumber\":\"TUN-9001\",\"model\":\"Hyundai Ioniq\",\"driverName\":\"Nour Haddad\",\"status\":\"ACTIVE\"}}}"
+        }
+      }
+    },
+    {
+      "name": "Vehicles - Record GPS position",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{gateway}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\":\"mutation RecordVehiclePosition($vehicleId: ID!, $input: VehiclePositionInput!) { recordVehiclePosition(vehicleId: $vehicleId, input: $input) { id vehicleId latitude longitude speed createdAt } }\",\"variables\":{\"vehicleId\":\"{{vehicleId}}\",\"input\":{\"latitude\":36.8065,\"longitude\":10.1815,\"speed\":38.5}}}"
+        }
+      }
+    },
+    {
+      "name": "Traffic - Zones",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{gateway}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\":\"query { trafficZones { id name density level createdAt } }\"}"
+        }
+      }
+    },
+    {
+      "name": "Traffic - Analyze",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{gateway}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\":\"mutation { analyzeTraffic { id name density level } }\"}"
+        }
+      }
+    },
+    {
+      "name": "Incidents - Create",
       "request": {
         "method": "POST",
         "header": [
@@ -49,7 +151,51 @@
           "raw": "{\"query\":\"mutation CreateIncident($input: IncidentInput!) { createIncident(input: $input) { id type description status zone createdAt } }\",\"variables\":{\"input\":{\"type\":\"ACCIDENT\",\"description\":\"Collision near downtown intersection\",\"zone\":\"Downtown\"}}}"
         }
       }
+    },
+    {
+      "name": "Incidents - Update status",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{gateway}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\":\"mutation UpdateIncidentStatus($id: ID!, $status: IncidentStatus!) { updateIncidentStatus(id: $id, status: $status) { id status } }\",\"variables\":{\"id\":\"{{incidentId}}\",\"status\":\"RESOLVED\"}}"
+        }
+      }
+    },
+    {
+      "name": "Notifications - Send",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{gateway}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\":\"mutation SendNotification($input: NotificationInput!) { sendNotification(input: $input) { id title message type isRead createdAt } }\",\"variables\":{\"input\":{\"title\":\"Test alert\",\"message\":\"Manual operator notification\",\"type\":\"INFO\"}}}"
+        }
+      }
+    },
+    {
+      "name": "Notifications - Mark read",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{gateway}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\":\"mutation MarkRead($id: ID!) { markNotificationAsRead(id: $id) { id isRead } }\",\"variables\":{\"id\":\"{{notificationId}}\"}}"
+        }
+      }
     }
   ]
 }
-

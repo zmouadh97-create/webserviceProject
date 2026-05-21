@@ -8,7 +8,7 @@ import { LOGIN_MUTATION } from '../graphql/operations.js';
 export const Login = () => {
   const navigate = useNavigate();
   const auth = useAuth();
-  const [form, setForm] = useState({ email: 'admin@traffic.local', password: 'Admin123!' });
+  const [form, setForm] = useState({ email: 'admin@traffic.local', password: 'Admin123!2026' });
   const [login, { loading, error }] = useMutation(LOGIN_MUTATION);
 
   const handleSubmit = async (event) => {
